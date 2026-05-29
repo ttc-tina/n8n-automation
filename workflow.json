@@ -1,0 +1,285 @@
+{
+  "name": "Gmail Auto-Classify",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "743cc021-b490-4fa6-8127-5dcfa6999123",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "IGZC4EnYsgl3Z1CL",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 提取郵件信息\nconst emailData = items[0].json;\n\nconst timestamp = parseInt(emailData.internalDate); \nconst date = new Date(timestamp);\n\nconst formatted = date.toLocaleString('zh-TW', {\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n  hour: '2-digit',\n  minute: '2-digit',\n  second: '2-digit'\n}).replace(/\\//g, '-');\n\nreturn {\n  from: emailData.From,\n  subject: emailData.Subject,\n  // 簡化的郵件內容（完整版本比較複雜）\n  snippet: emailData.snippet,\n  messageId: emailData.id,\n  date: formatted\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "c5b7c54d-8f6a-4ffb-8e8b-372e09db02f8",
+      "name": "Function"
+    },
+    {
+      "parameters": {
+        "resource": "conversation",
+        "messages": {
+          "values": [
+            {
+              "content": "=你是郵件分類助手。\n\n郵件主題：{{$node[\"Function\"].json.subject}}\n郵件內容：{{$node[\"Function\"].json.snippet}}\n\n請將郵件分類為以下其中之一：\n- Work\n- Personal\n- Promotional\n- Spam\n- Other\n\n只回覆分類名稱，不需要其他解釋。例如：Personal"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        432,
+        0
+      ],
+      "id": "a56b92ec-da47-4718-b1f9-c0a49784e5b2",
+      "name": "conversation",
+      "credentials": {
+        "openAiApi": {
+          "id": "wtv4LvZHXbM6RU4o",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 提取 Conversation 中的分類結果\nconst conv = items[0].json;\nconst messages = conv.messages || [];\nconst lastMsg = messages[messages.length - 1];\n\nreturn {\n  classification: lastMsg?.content?.trim() || '未知',\n  emailSubject: items[0]?.json.emailSubject || '預設',\n  date:$('Function').first().json.date,\n  from:$('Function').first().json.from,\n  subject:$('Function').first().json.subject,\n  content:$('Function').first().json.snippet\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        0
+      ],
+      "id": "7e95cbf7-d9c3-4b34-90f4-7eca388d2b7b",
+      "name": "Execute step"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1VTZq6fu2tCza83MR_KbsvE4uMjzV4iCh7NfryvJrBus/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "SET",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "from",
+              "displayName": "from",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "subject",
+              "displayName": "subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "content",
+              "displayName": "content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "classification",
+              "displayName": "classification",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "emailSubject",
+              "displayName": "emailSubject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        0
+      ],
+      "id": "417cb7ed-5724-4251-921c-f48a130e3d68",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "g08KtWFabSZdYO55",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "879498478",
+        "text": "=Chat ID: 879498478  Text Message: 📧 新郵件已分類  主題：{{$node[\"Function\"].json.subject}} 來自：{{$node[\"Function\"].json.from}}  分類：{{$node[\"Execute step\"].json.classification}}  ✅ 已保存到 Google Sheets",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        944,
+        0
+      ],
+      "id": "fedf3418-4bbd-4ab2-8d1f-dd1375b128f3",
+      "name": "Send a text message",
+      "webhookId": "37ba43e2-fe44-4733-a972-c3642c2121ae",
+      "credentials": {
+        "telegramApi": {
+          "id": "Wjs2tL7O3uVyYOZx",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Function",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function": {
+      "main": [
+        [
+          {
+            "node": "conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "conversation": {
+      "main": [
+        [
+          {
+            "node": "Execute step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute step": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8e92a57a-59d6-44fc-a69e-3ebf8a86c4c1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9ecc04ffc4624414199024d27b9f97d847391b8eaa397e8e0c21884fe436c1ec"
+  },
+  "id": "CUz7bRrHLbwfM61d",
+  "tags": []
+}
